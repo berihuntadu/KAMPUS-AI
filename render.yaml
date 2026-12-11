@@ -1,0 +1,49 @@
+services:
+  - type: web
+    name: kampus-ai-api
+    runtime: python
+    rootDir: backend
+    region: frankfurt
+    plan: 0.5c-512mb
+    buildCommand: pip install -r requirements.txt
+    startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
+    healthCheckPath: /health
+    disk:
+      name: kampus-ai-data
+      mountPath: /var/data
+      sizeGB: 1
+    envVars:
+      - key: KAMPUS_ENV
+        value: production
+      - key: KAMPUS_DB_PATH
+        value: /var/data/kampus_ai.db
+      - key: KAMPUS_UPLOAD_DIR
+        value: /var/data/uploads
+      - key: KAMPUS_TOKEN_SECRET
+        generateValue: true
+      - key: KAMPUS_COOKIE_SECURE
+        value: "true"
+      - key: KAMPUS_COOKIE_SAMESITE
+        value: none
+      - key: KAMPUS_AI_PROVIDER
+        value: openai
+      - key: KAMPUS_AI_MODEL
+        value: gpt-4.1-mini
+      - key: KAMPUS_BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: KAMPUS_BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+      - key: KAMPUS_CORS_ORIGINS
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false
+
+  - type: web
+    name: kampus-ai-frontend
+    runtime: static
+    rootDir: frontend
+    buildCommand: npm ci && npm run build
+    staticPublishPath: ./dist
+    envVars:
+      - key: VITE_API_BASE_URL
+        sync: false
