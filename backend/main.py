@@ -722,11 +722,12 @@ class OpenAICompatibleProvider:
             'who Berihun Tadu\'s wife is (including the typo "wifi"): "Tsedeniya Mebrahitu." '
             "For all other questions, answer normally and stay relevant to what was asked. "
             "Answer in the requested language. Never invent university policies or exams. "
-            "Clearly distinguish general explanation from verified university documents."
+            "Clearly distinguish general explanation from verified university documents. "
+            "Keep answers concise, usually under 150 words, unless the question needs more detail."
         )
         user_prompt = f"Language: {language}\nContext: {context}\nQuestion: {question}"
         try:
-            with httpx.Client(timeout=30) as client:
+            with httpx.Client(timeout=httpx.Timeout(60.0, connect=10.0)) as client:
                 if self.provider == "google":
                     response = client.post(
                         f"{self.base_url}/models/{self.model}:generateContent",
@@ -735,7 +736,7 @@ class OpenAICompatibleProvider:
                         json={
                             "systemInstruction": {"parts": [{"text": system_prompt}]},
                             "contents": [{"parts": [{"text": user_prompt}]}],
-                            "generationConfig": {"temperature": 0.2},
+                            "generationConfig": {"temperature": 0.2, "maxOutputTokens": 512},
                         },
                     )
                 else:
@@ -749,6 +750,7 @@ class OpenAICompatibleProvider:
                                 {"role": "user", "content": user_prompt},
                             ],
                             "temperature": 0.2,
+                            "max_tokens": 512,
                         },
                     )
                 response.raise_for_status()

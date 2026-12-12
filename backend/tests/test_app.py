@@ -345,6 +345,40 @@ def test_ai_status_reports_real_configuration():
     assert 'configured' in payload['embeddings']
 
 
+def test_google_chat_bounds_response_and_allows_provider_latency(monkeypatch):
+    monkeypatch.setenv('KAMPUS_AI_PROVIDER', 'google')
+    monkeypatch.setenv('GOOGLE_API_KEY', 'test-key')
+    request = {}
+
+    class FakeResponse:
+        def raise_for_status(self):
+            pass
+
+        def json(self):
+            return {'candidates': [{'content': {'parts': [{'text': 'A concise answer.'}]}}]}
+
+    class FakeClient:
+        def __init__(self, timeout):
+            request['timeout'] = timeout
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return None
+
+        def post(self, _url, **kwargs):
+            request.update(kwargs)
+            return FakeResponse()
+
+    monkeypatch.setattr(main.httpx, 'Client', FakeClient)
+    answer = main.OpenAICompatibleProvider().generate('Question', 'en', 'Context')
+
+    assert answer == 'A concise answer.'
+    assert request['timeout'].read == 60
+    assert request['json']['generationConfig']['maxOutputTokens'] == 512
+
+
 def test_admin_media_upload_and_delete():
     login = client.post('/api/v1/auth/login', json={'email': 'admin@kampus.ai', 'password': 'password123'})
     assert login.status_code == 200
