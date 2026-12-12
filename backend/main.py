@@ -677,8 +677,8 @@ class OpenAICompatibleProvider:
                 "https://generativelanguage.googleapis.com/v1beta",
             ).rstrip("/")
             self.api_key = os.getenv(
-                "KAMPUS_AI_API_KEY",
-                os.getenv("GOOGLE_API_KEY", ""),
+                "GOOGLE_API_KEY",
+                os.getenv("KAMPUS_AI_API_KEY", ""),
             )
             configured_model = os.getenv("KAMPUS_AI_MODEL", "gemini-flash-latest").strip()
             self.model = (
