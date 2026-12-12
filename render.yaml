@@ -4,21 +4,17 @@ services:
     runtime: python
     rootDir: backend
     region: frankfurt
-    plan: 0.5c-512mb
+    plan: free
     buildCommand: pip install -r requirements.txt
     startCommand: uvicorn main:app --host 0.0.0.0 --port $PORT
     healthCheckPath: /health
-    disk:
-      name: kampus-ai-data
-      mountPath: /var/data
-      sizeGB: 1
     envVars:
       - key: KAMPUS_ENV
         value: production
       - key: KAMPUS_DB_PATH
-        value: /var/data/kampus_ai.db
+        value: /tmp/kampus_ai.db
       - key: KAMPUS_UPLOAD_DIR
-        value: /var/data/uploads
+        value: /tmp/uploads
       - key: KAMPUS_TOKEN_SECRET
         generateValue: true
       - key: KAMPUS_COOKIE_SECURE
@@ -34,7 +30,7 @@ services:
       - key: KAMPUS_BOOTSTRAP_ADMIN_PASSWORD
         sync: false
       - key: KAMPUS_CORS_ORIGINS
-        sync: false
+        value: "https://berihuntadu.github.io"
       - key: OPENAI_API_KEY
         sync: false
 
