@@ -757,6 +757,17 @@ class OpenAICompatibleProvider:
             raise HTTPException(status_code=503, detail="AI provider request timed out") from exc
         except httpx.HTTPStatusError as exc:
             detail = f"AI provider returned HTTP {exc.response.status_code}"
+            try:
+                provider_payload = exc.response.json()
+                provider_error = provider_payload.get("error", {})
+                if isinstance(provider_error, dict):
+                    provider_message = provider_error.get("message")
+                else:
+                    provider_message = str(provider_error)
+                if provider_message:
+                    detail = f"{detail}: {provider_message}"
+            except (ValueError, AttributeError):
+                pass
             if exc.response.status_code == 429:
                 try:
                     provider_error = exc.response.json().get("error", {})
