@@ -680,7 +680,12 @@ class OpenAICompatibleProvider:
                 "KAMPUS_AI_API_KEY",
                 os.getenv("GOOGLE_API_KEY", ""),
             )
-            self.model = os.getenv("KAMPUS_AI_MODEL", "gemini-2.5-flash")
+            configured_model = os.getenv("KAMPUS_AI_MODEL", "gemini-flash-latest").strip()
+            self.model = (
+                "gemini-flash-latest"
+                if configured_model in {"", "gemini-2.5-flash"}
+                else configured_model
+            )
         elif self.provider in {"openai", "openai_compatible", "custom"}:
             self.base_url = os.getenv(
                 "KAMPUS_AI_BASE_URL",
