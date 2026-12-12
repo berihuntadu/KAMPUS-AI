@@ -671,6 +671,16 @@ class OpenAICompatibleProvider:
             ).rstrip("/")
             self.api_key = os.getenv("KAMPUS_AI_API_KEY", "")
             self.model = os.getenv("KAMPUS_AI_MODEL", "llama3")
+        elif self.provider == "google":
+            self.base_url = os.getenv(
+                "KAMPUS_AI_BASE_URL",
+                "https://generativelanguage.googleapis.com/v1beta",
+            ).rstrip("/")
+            self.api_key = os.getenv(
+                "KAMPUS_AI_API_KEY",
+                os.getenv("GOOGLE_API_KEY", ""),
+            )
+            self.model = os.getenv("KAMPUS_AI_MODEL", "gemini-2.5-flash")
         elif self.provider in {"openai", "openai_compatible", "custom"}:
             self.base_url = os.getenv(
                 "KAMPUS_AI_BASE_URL",
@@ -712,18 +722,30 @@ class OpenAICompatibleProvider:
         user_prompt = f"Language: {language}\nContext: {context}\nQuestion: {question}"
         try:
             with httpx.Client(timeout=30) as client:
-                response = client.post(
-                    f"{self.base_url}/chat/completions",
-                    headers=headers,
-                    json={
-                        "model": self.model,
-                        "messages": [
-                            {"role": "system", "content": system_prompt},
-                            {"role": "user", "content": user_prompt},
-                        ],
-                        "temperature": 0.2,
-                    },
-                )
+                if self.provider == "google":
+                    response = client.post(
+                        f"{self.base_url}/models/{self.model}:generateContent",
+                        params={"key": self.api_key},
+                        headers={"Content-Type": "application/json"},
+                        json={
+                            "systemInstruction": {"parts": [{"text": system_prompt}]},
+                            "contents": [{"parts": [{"text": user_prompt}]}],
+                            "generationConfig": {"temperature": 0.2},
+                        },
+                    )
+                else:
+                    response = client.post(
+                        f"{self.base_url}/chat/completions",
+                        headers=headers,
+                        json={
+                            "model": self.model,
+                            "messages": [
+                                {"role": "system", "content": system_prompt},
+                                {"role": "user", "content": user_prompt},
+                            ],
+                            "temperature": 0.2,
+                        },
+                    )
                 response.raise_for_status()
                 data = response.json()
         except httpx.TimeoutException as exc:
@@ -757,10 +779,16 @@ class OpenAICompatibleProvider:
         except json.JSONDecodeError as exc:
             raise HTTPException(status_code=502, detail="AI provider returned invalid JSON") from exc
 
-        try:
-            content = data["choices"][0]["message"]["content"]
-        except (KeyError, IndexError, TypeError) as exc:
-            raise HTTPException(status_code=502, detail="AI provider returned an invalid response") from exc
+        if self.provider == "google":
+            try:
+                content = data["candidates"][0]["content"]["parts"][0]["text"]
+            except (KeyError, IndexError, TypeError) as exc:
+                raise HTTPException(status_code=502, detail="AI provider returned an invalid response") from exc
+        else:
+            try:
+                content = data["choices"][0]["message"]["content"]
+            except (KeyError, IndexError, TypeError) as exc:
+                raise HTTPException(status_code=502, detail="AI provider returned an invalid response") from exc
         if not isinstance(content, str) or not content.strip():
             raise HTTPException(status_code=502, detail="AI provider returned an empty response")
         return content.strip()
